@@ -165,6 +165,44 @@ class WalkForwardTests(unittest.TestCase):
         write_json(self.model_dir / "final_model_fit.json", fit_record)
         finalize_model_selection(self.root, self.out, self.config, model_id, "Protocol verification using actual JPX observations.")
         self.assertEqual(verify_lock(self.out, self.config)["selected_model_id"], model_id)
+
+        # A separate final bundle can freeze two models without overwriting CV fits.
+        (self.out / "selection_lock.json").unlink()
+        final_dir = self.out.parent / "05_final_test_2021" / "final_models"
+        shutil.copytree(self.model_dir, final_dir)
+        second_id = "D_second_protocol_check"
+        shutil.copyfile(final_dir / "models" / f"{model_id}.joblib",
+                        final_dir / "models" / f"{second_id}.joblib")
+        write_json(final_dir / "candidate_ids.json", {"D": model_id, "second": second_id})
+        second_fit = {**fit_record, "selected_model_id": second_id, "training_end": "2019-12-31"}
+        bundle_fit = {**fit_record, "additional_models": {second_id: second_fit}}
+        write_json(final_dir / "final_model_fit.json", bundle_fit)
+        with self.assertRaisesRegex(ValueError, "all development rows"):
+            finalize_model_selection(
+                self.root, self.out, self.config, model_id, "Two frozen development models."
+                ,additional_model_ids=[second_id], model_directory=final_dir
+            )
+        second_fit["training_end"] = self.config.development_end
+        write_json(final_dir / "final_model_fit.json", bundle_fit)
+        record = finalize_model_selection(
+            self.root, self.out, self.config, model_id, "Two frozen development models."
+            ,additional_model_ids=[second_id], model_directory=final_dir
+        )
+        self.assertEqual(record["selected_model_ids"], [model_id, second_id])
+        self.assertEqual(verify_lock(self.out, self.config), record)
+        # Re-running the same final notebook is idempotent.
+        self.assertEqual(finalize_model_selection(
+            self.root, self.out, self.config, model_id, "Two frozen development models."
+            ,additional_model_ids=[second_id], model_directory=final_dir
+        ), record)
+        second_path = final_dir / "models" / f"{second_id}.joblib"
+        original_bytes = second_path.read_bytes()
+        second_path.write_bytes(original_bytes + b"changed")
+        with self.assertRaisesRegex(RuntimeError, "locked file changed"):
+            verify_lock(self.out, self.config)
+        second_path.write_bytes(original_bytes)
+        self.assertEqual(verify_lock(self.out, self.config), record)
+
         with (self.root / "src/data.py").open("a", encoding="utf-8") as stream:
             stream.write("\n# changed after locking\n")
         with self.assertRaisesRegex(RuntimeError, "locked file changed"):

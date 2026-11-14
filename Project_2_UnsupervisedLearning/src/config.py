@@ -79,5 +79,5 @@ def options(cfg: ProjectConfig) -> dict:
                 "train_cap": 50000, "validation_cap": 50000, "benchmark_cap": 700,
                 "stability_repeats": 3, "random_seeds": [24], "block_dates": 10}
     return {"k": list(range(2, 7)), "covariance": ["diag", "full"], "n_init": 5, "max_iter": 300,
-            "train_cap": None, "validation_cap": None, "benchmark_cap": 2000,
+            "train_cap": None, "validation_cap": None, "benchmark_cap": 10000,
             "stability_repeats": 20, "random_seeds": [4, 14, 24, 34, 44], "block_dates": 20}

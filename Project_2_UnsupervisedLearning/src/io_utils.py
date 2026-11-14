@@ -87,19 +87,32 @@ def save_figure(fig, out, filename):
     fig.savefig(Path(out) / "figures" / filename, dpi=150, bbox_inches="tight")
 
 
-def finalize_model_selection(root, out, cfg, selected_model_id, reason):
-    """Lock the selected pipeline after its final refit through development_end.
+def finalize_model_selection(
+    root, out, cfg, selected_model_id, reason, *, additional_model_ids=()
+    ,model_directory=None
+):
+    """Lock selected pipelines after their final refit through development_end.
 
     final_model_fit.json records selected_model_id, feature_set, features,
     training_start, training_end and n_rows. The dates describe the configured
     fit period; n_rows must equal the full prepared development dataset.
+    Additional models use matching records in ``additional_models``. All model
+    files are locked. model_directory can keep final fits separate from CV fits.
     """
     if not reason.strip():
         raise ValueError("Write a model-selection justification before the final test.")
-    root, out = Path(root), Path(out)
+    root, out = Path(root).resolve(), Path(out).resolve()
     output_root = out.parent
     feature_dir = output_root / "02_time_split_and_preprocessing"
-    model_dir = output_root / "03_gmm_grid_search"
+    model_dir = (
+        output_root / "03_gmm_grid_search" if model_directory is None
+        else Path(model_directory).resolve()
+    )
+    if not model_dir.resolve().is_relative_to(output_root.resolve()):
+        raise ValueError("Keep final models inside the project's output directory.")
+    selected_ids = [selected_model_id, *additional_model_ids]
+    if len(set(selected_ids)) != len(selected_ids):
+        raise ValueError("Selected model IDs must be unique.")
     required = [
         str((out / name).relative_to(output_root))
         for name in ("source_checksums.json", "experiment_config.json", "data_audit.json")
@@ -110,17 +123,20 @@ def finalize_model_selection(root, out, cfg, selected_model_id, reason):
         output_root / "02_time_split_and_preprocessing" / "feature_filter_fit.json",
         output_root / "02_time_split_and_preprocessing" / "folds.csv",
         output_root / "03_gmm_grid_search" / "gmm_cv.csv",
-        output_root / "03_gmm_grid_search" / "gmm_candidates.csv",
-        output_root / "03_gmm_grid_search" / "candidate_ids.json",
-        output_root / "03_gmm_grid_search" / "final_model_fit.json",
+        model_dir / "gmm_candidates.csv",
+        model_dir / "candidate_ids.json",
+        model_dir / "final_model_fit.json",
     )]
     require_files(output_root, required)
     candidates = read_json(model_dir / "candidate_ids.json")
-    if selected_model_id not in candidates.values():
-        raise ValueError("The selected model must be in the candidate list.")
-    model_file = str((model_dir / "models" / f"{selected_model_id}.joblib").relative_to(output_root))
-    require_files(output_root, [model_file])
-    required.append(model_file)
+    for model_id in selected_ids:
+        if model_id not in candidates.values():
+            raise ValueError("The selected model must be in the candidate list.")
+        if Path(model_id).name != model_id or "/" in model_id or "\\" in model_id:
+            raise ValueError("Model IDs must be simple filenames.")
+        model_file = str((model_dir / "models" / f"{model_id}.joblib").relative_to(output_root))
+        require_files(output_root, [model_file])
+        required.append(model_file)
     required += [
         str((model_dir / name).relative_to(output_root))
         for name in ("ward_benchmark.csv", "stability.csv")
@@ -131,14 +147,19 @@ def finalize_model_selection(root, out, cfg, selected_model_id, reason):
     if dataset_audit != read_json(out / "data_audit.json"):
         raise RuntimeError("The prepared dataset changed after this experiment started.")
     fit_record = read_json(model_dir / "final_model_fit.json")
-    expected_fit = {"selected_model_id": selected_model_id,
-                    "training_start": cfg.development_start, "training_end": cfg.development_end,
-                    "n_rows": dataset_audit["rows_after_filter"]}
-    if any(fit_record.get(name) != value for name, value in expected_fit.items()):
-        raise ValueError("Refit the selected pipeline on all development rows through development_end.")
     feature_sets = read_json(feature_dir / "feature_sets.json")
-    if fit_record.get("features") != feature_sets.get(fit_record.get("feature_set")) or not fit_record.get("features"):
-        raise ValueError("Final-model features do not match the frozen feature set.")
+    additional_fits = fit_record.get("additional_models", {})
+    if set(additional_fits) != set(additional_model_ids):
+        raise ValueError("Record a full development refit for every additional model.")
+    for model_id in selected_ids:
+        current_fit = fit_record if model_id == selected_model_id else additional_fits[model_id]
+        expected_fit = {"selected_model_id": model_id,
+                        "training_start": cfg.development_start, "training_end": cfg.development_end,
+                        "n_rows": dataset_audit["rows_after_filter"]}
+        if any(current_fit.get(name) != value for name, value in expected_fit.items()):
+            raise ValueError("Refit the selected pipeline on all development rows through development_end.")
+        if current_fit.get("features") != feature_sets.get(current_fit.get("feature_set")) or not current_fit.get("features"):
+            raise ValueError("Final-model features do not match the frozen feature set.")
     if sha256(root / cfg.development_features_path) != dataset_audit["dataset_sha256"]:
         raise RuntimeError("The development dataset changed before model locking.")
     if read_json(out / "experiment_config.json")["config"] != asdict(cfg):
@@ -157,6 +178,9 @@ def finalize_model_selection(root, out, cfg, selected_model_id, reason):
         "code_checksums": {str(path.relative_to(root)): sha256(path)
                         for path in sorted((root / "src").glob("*.py"))},
     }
+    if additional_model_ids or model_directory is not None:
+        record["selected_model_ids"] = selected_ids
+        record["model_directory"] = str(model_dir.relative_to(output_root))
     lock = out / "selection_lock.json"
     if lock.exists() and read_json(lock) != record:
         raise RuntimeError("Another model selection is already locked. Choose a new run_name.")

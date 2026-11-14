@@ -16,10 +16,10 @@ sys.path.insert(0, str(ROOT))
 
 from src.config import ProjectConfig
 from src.modeling import (
-    assignment_stability, check_development_rows, compare_validation_coverage
+    check_development_rows
     ,covariance_diagnostics, describe_assignments, feature_shift_report
     ,fit_candidates, likelihood_tail_diagnostics, refit_recorded_fold
-    ,run_remedy_cv, save_candidate_bundle, predict_states
+    ,save_candidate_bundle, predict_states
     ,run_gmm_cv, summarize_cv
 )
 
@@ -104,6 +104,20 @@ class GMMDiagnosticsTests(unittest.TestCase):
         np.testing.assert_array_equal(predictions.State, self.scores.State)
         np.testing.assert_allclose(predictions.StateProbability, self.scores.StateProbability)
 
+    def test_assignment_profiles_support_explicit_final_scoring_without_refitting(self):
+        # Exercise the final-scoring interface using the existing development fixture.
+        # This does not load or inspect any real holdout observations.
+        expected = describe_assignments(self.artifact, self.anchor_rows, self.scores, self.cfg)
+        model_means = self.artifact["model"].means_.copy()
+        actual = describe_assignments(self.artifact, self.anchor_rows, self.scores)
+        for table_name in expected:
+            pd.testing.assert_frame_equal(actual[table_name], expected[table_name])
+        np.testing.assert_array_equal(self.artifact["model"].means_, model_means)
+        invalid_rows = self.anchor_rows.copy()
+        invalid_rows["Date"] = pd.Timestamp("2021-01-04")
+        with self.assertRaisesRegex(ValueError, "exclude 2021"):
+            describe_assignments(self.artifact, invalid_rows, self.scores, self.cfg)
+
     def test_batched_cv_matches_original_scoring_and_checkpoint(self):
         search_options = {
             **self.fit_options, "k": [2], "covariance": ["full"]
@@ -159,13 +173,6 @@ class GMMDiagnosticsTests(unittest.TestCase):
         )
         self.assertIn("any_financial_missing", tail["group_reports"])
 
-    def test_coverage_subsets_reconstruct_full_score_without_refitting(self):
-        coverage, keys = compare_validation_coverage(self.anchor_rows, self.scores, cap=100)
-        self.assertEqual(len(keys), 100)
-        self.assertTrue(keys.isin(self.anchor_rows.index).all())
-        parts = coverage.loc[coverage.validation_subset.ne("complete_year")]
-        weighted = (parts["count"] * parts.mean_ll).sum() / parts["count"].sum()
-        self.assertAlmostEqual(weighted, self.scores.log_likelihood.mean())
 
     def test_covariance_and_shift_reports_match_feature_space(self):
         covariance = covariance_diagnostics(self.artifact)
@@ -175,57 +182,7 @@ class GMMDiagnosticsTests(unittest.TestCase):
         shifts = feature_shift_report(self.artifact, sample, self.anchor_rows)
         self.assertEqual(set(shifts.index), set(self.features))
 
-    def test_reference_stability_and_same_seed_reproduction(self):
-        duplicate = fit_candidates(
-            self.training_rows
-            ,self.feature_sets
-            ,None
-            ,self.cfg
-            ,specifications=self.specifications
-            ,fit_options=self.fit_options
-            ,model_seed=24
-            ,compute_metrics=False
-            ,require_convergence=False
-        )[0]
-        duplicate_scores = predict_states(
-            next(iter(duplicate.values()))
-            ,self.anchor_rows
-            ,self.cfg
-            ,include_diagnostics=True
-        )
-        np.testing.assert_allclose(duplicate_scores.log_likelihood, self.scores.log_likelihood)
-        stability = assignment_stability(
-            self.training_rows, self.anchor_rows, self.feature_sets, self.specifications
-            ,self.artifacts, self.cfg, self.fit_options, model_seeds=(4,), sampling_seeds=(142,)
-        )
-        self.assertEqual(len(stability), 2)
-        self.assertEqual(set(stability.sensitivity), {"initialization", "training_sample"})
-        self.assertTrue(stability.ari_to_reference.between(-1, 1).all())
 
-    def test_remedies_use_all_folds_and_pass_options_to_model(self):
-        with tempfile.TemporaryDirectory(dir=ROOT / "tests") as directory:
-            result = run_remedy_cv(
-                self.rows, self.features, self.cfg, self.fit_options
-                ,{"baseline": {}, "regularized": {"fit_options": {"reg_covar": 0.001}}}
-                ,model_seeds=(24,), k=2, checkpoint_path=Path(directory) / "cv.csv"
-            )
-            self.assertEqual(len(result), 6)
-            self.assertEqual(result.valid_ll.notna().sum(), 6)
-            self.assertEqual(len(pd.read_csv(Path(directory) / "cv.csv")), 6)
-            self.assertTrue((pd.to_datetime(result.train_end) < pd.to_datetime(result.valid_start)).all())
-            self.assertTrue(result.n_train.eq(300).all())
-        options = {**self.fit_options, "reg_covar": 0.001}
-        artifacts = fit_candidates(
-            self.training_rows
-            ,self.feature_sets
-            ,None
-            ,self.cfg
-            ,specifications=self.specifications
-            ,fit_options=options
-            ,compute_metrics=False
-            ,require_convergence=False
-        )[0]
-        self.assertEqual(next(iter(artifacts.values()))["model"].reg_covar, 0.001)
 
     def test_recorded_fold_and_saved_bundle_round_trip(self):
         artifact, sample, valid = refit_recorded_fold(

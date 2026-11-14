@@ -11,7 +11,7 @@ import pandas as pd
 import sklearn
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.metrics import (adjusted_rand_score, silhouette_score,
+from sklearn.metrics import (silhouette_score,
                             calinski_harabasz_score, davies_bouldin_score)
 from sklearn.mixture import GaussianMixture
 
@@ -76,12 +76,12 @@ def run_gmm_cv(
     rows, feature_sets, cfg, *, search_options=None
     ,preprocessor_factory=make_preprocessor, checkpoint_path=None, on_result=None
 ):
-    """Run walk-forward CV with shared fitting, optional batching and checkpoints.
+    '''Run walk-forward CV with shared fitting, optional batching and checkpoints.
 
     Existing calls retain their defaults. search_options also accepts reg_covar,
     tol, init_params, compute_bic and score_batch_size. on_result receives a copy
     of each completed record so remedy experiments can share this same CV loop.
-    """
+    '''
     check_development_rows(rows, cfg)
     opt = options(cfg=cfg)
     opt.update(search_options or {})
@@ -208,7 +208,7 @@ def fit_candidates(
     ,model_seed=None, sampling_seed=None, compute_metrics=True
     ,require_convergence=True, preprocessor_factory=make_preprocessor
 ):
-    """Select/refit one candidate per feature set, or refit stated configurations.
+    '''Select/refit one candidate per feature set, or refit stated configurations.
 
     Existing four-argument calls still select each set's best eligible CV row
     and return (artifacts, candidate_table, ids). For explicit configurations,
@@ -216,7 +216,7 @@ def fit_candidates(
     "covariance": ...}]. fit_options overrides the computational profile.
     Diagnostic repeated fits can skip metrics and report non-convergence rather
     than accepting such a fit as a final candidate.
-    """
+    '''
     check_development_rows(rows, cfg)
     opt = options(cfg)
     opt.update(fit_options or {})
@@ -284,13 +284,13 @@ def predict_states(
     artifact, observations, cfg=None, *, batch_size=20000
     ,include_diagnostics=False
 ):
-    """Assign states/probabilities, optionally adding density and uncertainty.
+    '''Assign states/probabilities, optionally adding density and uncertainty.
 
     Existing two-argument calls return the original columns. Pass cfg for
     development-date guards and include_diagnostics=True for entropy,
     per-observation log-likelihood and raw missing-feature counts. Omitting cfg
     still permits the project's separately authorized, locked final-test path.
-    """
+    '''
     if cfg is not None:
         check_development_rows(observations, cfg)
     if batch_size < 1:
@@ -378,139 +378,12 @@ def benchmark_ward_vs_gmm(development_rows, feature_columns, cfg, gmm_covariance
     }
     return metrics, benchmark_data
     
-def sample_rows_excluding_random_date_blocks(rows, rng, dates_per_block):
-    """Keep rows outside randomly selected blocks of consecutive observed dates.
-    
-    Because dates are removed as groups, every observation for a given date is retained or removed together. 
-    This can be useful for testing whether clustering results are sensitive to which time periods are included.
-    """
-    sorted_dates = np.sort(rows.Date.unique())
-    date_block_ids = np.arange(len(sorted_dates)) // dates_per_block
-    unique_block_ids = np.unique(date_block_ids)
-    excluded_block_ids = rng.choice(
-        unique_block_ids,
-        size=max(1, int(np.ceil(0.2 * len(unique_block_ids)))),
-        replace=False,
-    )
-    retained_dates = sorted_dates[~np.isin(date_block_ids, excluded_block_ids)]
-    return rows.loc[rows.Date.isin(retained_dates)]
 
 
-def evaluate_clustering_stability(training_rows, anchor_rows, gmm_artifacts, benchmark_ward_vs_gmm, config):
-    """Measure clustering stability: 
-    how much the cluster assignments change when the training data has some date blocks removed.
-    
-    It uses the Adjusted Rand Index (ARI) to compare assignments. ARI is label-order independent, 
-    so clusters numbered 0 and 1 can swap numbers without making the result look unstable.    
-
-    For each fitted GMM in artifacts, the function:
-        1. Samples an anchor set from anchor and a base training sample from train.
-        2. Gets the original model's cluster assignments for the anchor rows.
-        3. Repeats the following stability_repeats times:
-            - Remove random blocks of dates from the training sample
-            - Fit a new preprocessor and GMM on the remaining rows
-            - Uses that new model to assign clusters to the same anchor rows
-            - Compares the new assignments with the original ones using ARI
-        4. Record the ARI, whether the GMM converged and the sample size.
-        
-    Ward clustering has no built-in predict method for assigning new rows. 
-    Instead, the function:
-        - removes date blocks from Ward’s original sample, 
-        - fits Ward again on the remaining rows, 
-        - compares its new assignments with the original Ward assignments for those retained rows only.
-    
-    Interpretation:
-    ARI near 1: the two assignments are very similar.
-    ARI near 0: similarity is about what might be expected by chance.
-    ARI below 0: agreement is worse than that chance baseline.
-    """
-    settings = options(config)
-    stability_records = []
-    anchor_sample = balanced_sample(
-        anchor_rows, settings["validation_cap"], config.random_seed + 22
-    )
-    sampled_training_rows = balanced_sample(
-        training_rows, settings["train_cap"], config.random_seed
-    )
-
-    for candidate_id, gmm_artifact in gmm_artifacts.items():
-        # Keep the evaluation rows fixed so differences reflect refitting, not new observations.
-        original_anchor_labels = predict_states(gmm_artifact, anchor_sample)["State"]
-        for repeat_index in range(settings["stability_repeats"]):
-            repeat_seed = config.random_seed + 100 + repeat_index
-            retained_training_rows = sample_rows_excluding_random_date_blocks(
-                sampled_training_rows,
-                np.random.default_rng(repeat_seed),
-                settings["block_dates"],
-            )
-            repeat_preprocessor = make_preprocessor()
-            repeat_training_features = repeat_preprocessor.fit_transform(
-                retained_training_rows[gmm_artifact["features"]]
-            )
-            original_gmm = gmm_artifact["model"]
-            refitted_gmm = fit_gmm(
-                repeat_training_features
-                ,original_gmm.n_components
-                ,original_gmm.covariance_type
-                ,repeat_seed
-                ,settings
-            )
-            refitted_anchor_labels = refitted_gmm.predict(
-                repeat_preprocessor.transform(
-                    anchor_sample[gmm_artifact["features"]]
-                )
-            )
-            stability_records.append({
-                "method": "GMM"
-                ,"candidate_id": candidate_id
-                ,"repeat": repeat_index
-                ,"n_common": len(anchor_sample)
-                ,"ari": adjusted_rand_score(
-                    original_anchor_labels, refitted_anchor_labels
-                ),
-                "converged": bool(refitted_gmm.converged_),
-                "protocol": "shared_unseen_2020_anchor",
-            })
-
-    # Ward has no predict method, so compare assignments only on retained training rows
-    ward_training_sample = benchmark_ward_vs_gmm["sample"]
-    ward_feature_columns = benchmark_ward_vs_gmm["feature_columns"]
-    for n_clusters, original_ward_labels in benchmark_ward_vs_gmm["ward_labels_by_n_clusters"].items():
-        original_labels_by_row = pd.Series(
-            original_ward_labels, index=ward_training_sample.index
-        )
-        for repeat_index in range(settings["stability_repeats"]):
-            repeat_seed = config.random_seed + 900 + repeat_index
-            retained_ward_rows = sample_rows_excluding_random_date_blocks(
-                ward_training_sample,
-                np.random.default_rng(repeat_seed),
-                settings["block_dates"],
-            )
-            repeat_preprocessor = make_preprocessor()
-            retained_ward_features = repeat_preprocessor.fit_transform(
-                retained_ward_rows[ward_feature_columns]
-            )
-            refitted_ward_labels = AgglomerativeClustering(
-                n_clusters=n_clusters, linkage="ward", metric="euclidean"
-            ).fit_predict(retained_ward_features)
-            stability_records.append({
-                "method": "Ward"
-                ,"candidate_id": f"Ward_D_k{n_clusters}"
-                ,"repeat": repeat_index
-                ,"n_common": len(retained_ward_rows)
-                ,"ari": adjusted_rand_score(
-                    original_labels_by_row.loc[retained_ward_rows.index]
-                    ,refitted_ward_labels
-                )
-                ,"converged": True
-                ,"protocol": "common_training_rows"
-            })
-
-    return pd.DataFrame(stability_records)
 
 
 def count_consecutive_trading_day_state_transitions(state_assignments):
-    """Count state changes from one market trading da to the next for each stock"""
+    '''Count state changes from one market trading da to the next for each stock'''
     sorted_assignments = state_assignments.sort_values(["SecuritiesCode", "Date"]).copy()
     observations_by_stock = sorted_assignments.groupby("SecuritiesCode", sort=False)
 
@@ -543,7 +416,7 @@ def count_consecutive_trading_day_state_transitions(state_assignments):
 
 
 def _write_cv_checkpoint(records, checkpoint_path):
-    """Persist completed records; this does not implement automatic resume."""
+    '''Persist completed records; this does not implement automatic resume.'''
     if checkpoint_path is None:
         return
     path = Path(checkpoint_path)
@@ -554,7 +427,7 @@ def _write_cv_checkpoint(records, checkpoint_path):
 
 
 def check_development_rows(rows, cfg):
-    """Reject holdout/out-of-period rows and ambiguous row identifiers."""
+    '''Reject holdout/out-of-period rows and ambiguous row identifiers.'''
     if rows.empty or not rows.index.is_unique:
         raise ValueError("Pass non-empty observations with unique row keys.")
     dates = pd.to_datetime(rows["Date"], errors="raise")
@@ -568,7 +441,7 @@ def fit_sampled_candidate(
     training_sample, features, specification, cfg, fit_options, model_seed=24
     ,preprocessor_factory=make_preprocessor
 ):
-    """Fit an already sampled training table; fit preprocessing only here."""
+    '''Fit an already sampled training table; fit preprocessing only here.'''
     check_development_rows(training_sample, cfg)
     if not features or len(set(features)) != len(features):
         raise ValueError("Supply a non-empty list of distinct feature columns.")
@@ -600,9 +473,15 @@ def fit_sampled_candidate(
         ,"warnings": model.convergence_warnings_
     }
 
-def describe_assignments(artifact, rows, assignments, cfg):
-    """Return hard cluster sizes, raw/scaled feature medians and uncertainty."""
-    check_development_rows(rows, cfg)
+def describe_assignments(artifact, rows, assignments, cfg=None):
+    '''Return hard cluster sizes, raw/scaled feature medians and uncertainty.
+
+    Passing cfg enforces development-only dates. Omit it only after the final
+    notebook verifies the selection lock and explicitly loads the test period,
+    matching predict_states' existing convention. This function never fits.
+    '''
+    if cfg is not None:
+        check_development_rows(rows, cfg)
     if not rows.index.equals(assignments.index):
         raise ValueError("Rows and assignments must have exactly the same order.")
     features = artifact["features"]
@@ -637,13 +516,13 @@ def plot_candidate_diagnostics(
     candidate_id, profiles, *, feature_names=None, output_directory=None
     ,anchor_label="2020 anchor", ambiguous_share_limit=15
 ):
-    """Explain existing assignment summaries visually, without fitting a model.
+    '''Explain existing assignment summaries visually, without fitting a model.
 
     The state dashboard covers all six summary columns. A second figure shows
     selected feature medians: cell colors use training-standardized values,
     while annotations use the original feature values with explicit units.
     Training weights are soft mixture weights; anchor shares are hard counts.
-    """
+    '''
     import matplotlib.pyplot as plt
     from matplotlib.ticker import PercentFormatter
     from textwrap import fill
@@ -818,84 +697,12 @@ def plot_candidate_diagnostics(
         ,"state_summary": summary
     }
 
-def assignment_stability(
-    training_rows, anchor_rows, feature_sets, specifications, reference_artifacts
-    ,cfg, fit_options, model_seeds=(4, 14), sampling_seeds=(142, 242)
-):
-    """Separate initialization sensitivity from training-sample sensitivity.
-
-All comparisons use the same later anchor observations. ARI handles arbitrary
-cluster label permutations. The anchor is development data, not a fresh test.
-"""
-    check_development_rows(training_rows, cfg)
-    check_development_rows(anchor_rows, cfg)
-    if training_rows.Date.max() >= anchor_rows.Date.min():
-        raise ValueError("Anchor dates must follow every training date.")
-    reference_by_set = {
-        value["feature_set"]: value for value in reference_artifacts.values()
-    }
-    records = []
-    for specification in specifications:
-        name = specification["feature_set"]
-        reference = reference_by_set[name]
-        if reference["fit_options"] != {**options(cfg), **fit_options}:
-            raise ValueError("Use the reference fitting budget for stability checks.")
-        if (
-            reference["features"] != list(feature_sets[name])
-            or reference["model"].n_components != int(specification["k"])
-            or reference["model"].covariance_type != specification.get("covariance", "full")
-        ):
-            raise ValueError("Reference and refitted configurations must match.")
-        reference_labels = predict_states(
-            reference
-            ,anchor_rows
-            ,cfg
-        )["State"]
-        reference_sampling_seed = reference["sampling_seed"]
-        designs = [
-            ("initialization", reference_sampling_seed, seed)
-            for seed in model_seeds if seed != reference["model_seed"]
-        ] + [
-            ("training_sample", seed, reference["model_seed"])
-            for seed in sampling_seeds if seed != reference_sampling_seed
-        ]
-        for sensitivity, sample_seed, model_seed in designs:
-            fitted = fit_candidates(
-                training_rows
-                ,feature_sets
-                ,None
-                ,cfg
-                ,specifications=[specification]
-                ,fit_options=fit_options
-                ,model_seed=model_seed
-                ,sampling_seed=sample_seed
-                ,compute_metrics=False
-                ,require_convergence=False
-            )[0]
-            refitted = next(iter(fitted.values()))
-            labels = predict_states(
-                refitted
-                ,anchor_rows
-                ,cfg
-            )["State"]
-            records.append({
-                "candidate_id": reference["id"]
-                ,"sensitivity": sensitivity
-                ,"sampling_seed": sample_seed
-                ,"model_seed": model_seed
-                ,"n_anchor": len(anchor_rows)
-                ,"converged": refitted["converged"]
-                ,"reference_converged": reference["converged"]
-                ,"ari_to_reference": adjusted_rand_score(reference_labels, labels)
-            })
-            print(f"{reference['id']}: {sensitivity}, seed {model_seed}/{sample_seed}", flush=True)
-    return pd.DataFrame(records)
 
 def refit_recorded_fold(
     development_rows, feature_sets, cfg, fit_options, feature_set="B", k=5
     ,fold_name="validate_2018", model_seed=24, sampling_seed=None
 ):
-    """Reconstruct one CV fit without using validation observations to fit it."""
+    '''Reconstruct one CV fit without using validation observations to fit it.'''
     for current_fold, training_rows, validation_rows in chronological_folds(development_rows, cfg):
         if current_fold == fold_name:
             specification = {"feature_set": feature_set, "k": k, "covariance": "full"}
@@ -916,7 +723,7 @@ def refit_recorded_fold(
     raise ValueError(f"Unknown fold: {fold_name}")
 
 def covariance_diagnostics(artifact):
-    """Eigenvalues refer to the fitted, standardized feature space."""
+    '''Eigenvalues refer to the fitted, standardized feature space.'''
     model = artifact["model"]
     if model.covariance_type != "full":
         raise ValueError("This diagnostic expects full covariance.")
@@ -932,7 +739,7 @@ def covariance_diagnostics(artifact):
 def likelihood_tail_diagnostics(
     artifact, validation_rows, assignments, tail_fraction=0.001, worst_count=30
 ):
-    """Describe worst scores; do not remove them from reported validation LL."""
+    '''Describe worst scores'''
     if not 0 < tail_fraction < 1 or not validation_rows.index.equals(assignments.index):
         raise ValueError("Use aligned observations and 0 < tail_fraction < 1.")
     audit = assignments.copy()
@@ -980,7 +787,7 @@ def likelihood_tail_diagnostics(
     }
 
 def feature_shift_report(artifact, training_sample, validation_rows):
-    """Compare raw missingness/ranges and transformed validation extremes."""
+    '''Compare raw missingness/ranges and transformed validation extremes.'''
     features = artifact["features"]
     transformed = artifact["preprocessor"].transform(validation_rows[features])
     absolute_transformed = np.abs(transformed)
@@ -996,68 +803,10 @@ def feature_shift_report(artifact, training_sample, validation_rows):
         ,"validation_share_abs_scaled_over_10": (absolute_transformed > 10).mean(axis=0)
     }).sort_values("validation_abs_scaled_max", ascending=False)
 
-def compare_validation_coverage(validation_rows, assignments, sampling_seed=43, cap=50000):
-    """Compare cached scores from one model; never refit for these subsets."""
-    if not validation_rows.index.equals(assignments.index):
-        raise ValueError("Scores must align exactly with validation observations.")
-    sample = balanced_sample(validation_rows, cap, sampling_seed)
-    in_sample = assignments.index.isin(sample.index)
-    records = []
-    for name, mask in [
-        ("complete_year", np.ones(len(assignments), dtype=bool))
-        ,("fixed_sample", in_sample)
-        ,("outside_sample", ~in_sample)
-    ]:
-        values = assignments.loc[mask, "log_likelihood"]
-        records.append({
-            "validation_subset": name, "count": len(values)
-            ,"mean_ll": values.mean(), "minimum_ll": values.min()
-            ,"q001_ll": values.quantile(0.001) if len(values) else np.nan
-        })
-    return pd.DataFrame(records), sample.index
 
-def run_remedy_cv(
-    development_rows, base_features, cfg, fit_options, variants
-    ,model_seeds=(4, 14, 24), k=5, checkpoint_path=None
-):
-    """Evaluate prechosen remedies through the existing run_gmm_cv engine.
-
-    Each variant can override fit options, features and preprocessor_factory.
-    Keep row budgets matched; raw LL is not comparable across feature spaces.
-    """
-    records = []
-    for variant_name, variant in variants.items():
-        current_options = {**fit_options, **variant.get("fit_options", {})}
-        if current_options["train_cap"] != fit_options["train_cap"]:
-            raise ValueError("Keep training caps equal to isolate the remedy.")
-        features = variant.get("features", base_features)
-        factory = variant.get("preprocessor_factory", make_preprocessor)
-        search_options = {
-            **current_options
-            ,"k": [k], "covariance": ["full"], "random_seeds": list(model_seeds)
-            ,"validation_cap": None, "score_batch_size": 20000, "compute_bic": False
-        }
-
-        def collect_result(result):
-            result.update({
-                "variant": variant_name
-                ,"features": json.dumps(features)
-                ,"fit_options": json.dumps(current_options, sort_keys=True)
-                ,"preprocessor_factory": getattr(factory, "__name__", str(factory))
-                ,"train_ll": result["train_log_likelihood"]
-                ,"valid_ll": result["valid_log_likelihood"]
-            })
-            records.append(result)
-            _write_cv_checkpoint(records, checkpoint_path)
-
-        run_gmm_cv(
-            development_rows, {"B": features}, cfg, search_options=search_options
-            ,preprocessor_factory=factory, on_result=collect_result
-        )
-    return pd.DataFrame(records)
 
 def save_candidate_bundle(artifacts, candidate_table, output_directory):
-    """Save updated candidates to a separate directory; do not select a winner."""
+    '''Save updated candidates to a separate directory; do not select a winner.'''
     output_directory = Path(output_directory)
     (output_directory / "models").mkdir(parents=True, exist_ok=True)
     if any(not value["converged"] for value in artifacts.values()):
