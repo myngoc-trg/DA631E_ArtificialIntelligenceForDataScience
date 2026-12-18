@@ -18,7 +18,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_candidates_one_factor(self):
         cs=tuning_candidates()
-        self.assertEqual(len(cs),8)
+        self.assertEqual(len(cs),10)
         reference=asdict(cs['reference'])
         for name,c in cs.items():
             changed=sum(v!=reference[k] for k,v in asdict(c).items())

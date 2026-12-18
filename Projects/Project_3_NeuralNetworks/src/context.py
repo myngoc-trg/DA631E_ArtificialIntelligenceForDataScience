@@ -9,7 +9,26 @@ import importlib.metadata
 import re
 from dataclasses import asdict
 from types import ModuleType
+from . import config as active_config
 from .config import EXPERIMENT, REFERENCE, GMM, PATHS, tuning_candidates
+
+_CONFIG_SOURCE_SHA256 = active_config.CONFIG_SOURCE_SHA256
+
+
+def assert_runtime_config():
+    """Stop stale notebook imports before they can read or write run artifacts."""
+    imported = (EXPERIMENT, REFERENCE, GMM, PATHS)
+    current = (active_config.EXPERIMENT, active_config.REFERENCE,
+               active_config.GMM, active_config.PATHS)
+    source_digest = hashlib.sha256(Path(active_config.__file__).read_bytes()).hexdigest()
+    if any(old is not new for old, new in zip(imported, current)) or source_digest != _CONFIG_SOURCE_SHA256:
+        raise RuntimeError(
+            "Configuration changed after import. Save src/config.py, restart the kernel, "
+            "and run this notebook from the top. Do not replace config.EXPERIMENT in a cell."
+        )
+
+
+assert_runtime_config()
 
 ROOT = PATHS.root
 P1, P2 = PATHS.project_1, PATHS.project_2
@@ -43,12 +62,31 @@ if EXPERIMENT.validation_years != (2018,2019,2020):
 if len(set(EXPERIMENT.seeds)) != len(EXPERIMENT.seeds) or not EXPERIMENT.seeds:
     raise ValueError("Use distinct training seeds.")
 RUN = PATHS.results / EXPERIMENT.run_name
-RUN.mkdir(parents=True, exist_ok=True)
 SMOKE = EXPERIMENT.profile == "smoke"
 YEARS = (2020,) if SMOKE else EXPERIMENT.validation_years
 SEEDS = (EXPERIMENT.tuning_seed,) if SMOKE else EXPERIMENT.seeds
 HGB = not SMOKE and EXPERIMENT.include_hgb
 CANDIDATES = tuning_candidates(REFERENCE, smoke=SMOKE)
+
+
+def print_run_settings():
+    """Display the effective training settings, including profile reductions."""
+    assert_runtime_config()
+    print("Configuration file:", active_config.__file__)
+    print("Run name:", EXPERIMENT.run_name)
+    print("Profile:", EXPERIMENT.profile)
+    print("Results directory:", RUN)
+    print("Configured validation years:", EXPERIMENT.validation_years)
+    print("Effective validation years:", YEARS)
+    print("Architecture seeds:", SEEDS, "| Tuning seed:", EXPERIMENT.tuning_seed)
+    print("Training dates per fold:", EXPERIMENT.smoke_train_dates if SMOKE else "all eligible dates")
+    print("Validation dates per fold:", EXPERIMENT.smoke_valid_dates if SMOKE else "all eligible dates")
+    print("Tuning candidates:", len(CANDIDATES))
+    print("Epoch limit per candidate:", {name: cfg.max_epochs for name, cfg in CANDIDATES.items()})
+    print("Neural architectures:", EXPERIMENT.models)
+    print("HGB baseline:", "enabled" if HGB else "disabled")
+    print("Final refit and historical test:", "available after selection" if not SMOKE else "disabled")
+
 
 def source_record():
     """Fingerprint exact input bytes and source files; no test outcomes are decoded."""
@@ -78,6 +116,7 @@ def atomic_json(path, value):
     temporary.replace(path)
 
 def initialize():
+    assert_runtime_config()
     if not FEATURE_PATH.is_file() or not AUDIT_PATH.is_file():
         raise FileNotFoundError(f"Check the corrected feature/audit pair in src/config.py: {FEATURE_PATH}, {AUDIT_PATH}")
     audit = io.read_json(AUDIT_PATH)
@@ -110,10 +149,12 @@ def begin(stage, requires=()):
     return audit
 
 def complete(stage, files):
+    assert_runtime_config()
     atomic_json(RUN / f"{stage}.done.json",
                   {str(Path(p).relative_to(RUN)):io.sha256(p) for p in files})
 
 def verify(stage):
+    assert_runtime_config()
     marker = RUN / f"{stage}.done.json"
     if not marker.is_file():
         raise FileNotFoundError(f"Run notebook {stage} first.")

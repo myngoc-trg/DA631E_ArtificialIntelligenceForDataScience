@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace, fields, asdict
 from pathlib import Path
+import hashlib
 import math
 
 
@@ -23,14 +24,16 @@ class ExperimentConfig:
     Define the experimental design, execution profile and model
     configurations included in a run.
     """
-    run_name: str = "smoke_02"# Unique experiment identifier used to distinguish saved results from previous runs
+    # EDIT RUN SETTINGS HERE before starting notebook 01, then restart all kernels.
+    # run_name selects results/<run_name>; it does not select the execution profile.
+    run_name: str = "full_02"
     
     # Execution profile:
     #   "smoke": reduced experiment for checking the complete workflow.
     #   "full" : complete experiment for model selection and evaluation.
     #
-    # Smoke results are intended for debugging
-    profile: str = "smoke"  
+    # Only profile="smoke" activates the smoke_* limits below.
+    profile: str = "full"
     validation_years: tuple[int, ...] = (2018, 2019, 2020)
     # Neural network architectures included in the architecture comparison
     models: tuple[str, ...] = ("MLP", "Hard-MLP", "Soft-MLP", "GMM-Gated")
@@ -212,6 +215,9 @@ EXPERIMENT = ExperimentConfig()
 REFERENCE = NeuralNetworkConfig()
 GMM = GMMConfig()
 PATHS = ProjectPaths(root=Path(__file__).resolve().parents[1])
+
+# Detect edits on disk while a notebook still holds an imported configuration.
+CONFIG_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 def tuning_candidates(
     reference: NeuralNetworkConfig = REFERENCE

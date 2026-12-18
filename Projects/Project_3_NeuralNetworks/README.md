@@ -97,23 +97,39 @@ Select **Python (JPX NN)** in VS Code. If your existing environment cannot insta
 
 `03` needs only the `01` outputs because the conventional MLP does not use cluster membership. `04` requires all three preceding stages. The code verifies completion markers and hashes. The 2021 loader requires a completed final refit; this is a safeguard against accidental access, not an access-control mechanism.
 
-## 5. Run a small experiment first
+## 5. Control the experiment
 
-In `src/config.py`, the active default is:
-
-```python
-EXPERIMENT = ExperimentConfig()
-```
-
-The defaults are `run_name="smoke_v2_01"` and `profile="smoke"`. Run notebooks 01–05. The smoke profile uses one fold, one seed, 25 training dates, 10 validation dates and two epochs. Three tuning candidates and four architecture fits are tested. No evidence of model superiority should be drawn from the smoke run.
-
-When ready, edit the active line in `src/config.py`:
+All seven notebooks read `src/config.py`. Edit the fields in `ExperimentConfig` there before starting notebook 01. The current settings are:
 
 ```python
-EXPERIMENT = ExperimentConfig(run_name="full_v2_01", profile="full")
+run_name: str = "full_02"
+profile: str = "full"
 ```
 
-Restart kernels and rerun 01–05. The full design contains 8 × 3 × 1 = **24 tuning fits** and 4 × 3 × 3 = **36 architecture-validation fits**, plus GMM and reference fits. Notebook 06 refits 4 × 3 = **12 final neural networks**, using the selected stopping budget. This is a substantial experiment; available hardware affects runtime and memory. The HGB reference can be disabled before starting the full run with `include_hgb=False`. It retains the fixed Project 1 specification otherwise.
+`profile` selects the workload; `run_name` selects the output directory `results/<run_name>`. A name containing `full` or `smoke` has no effect on training. The results root is `ProjectPaths.results` in the same file. Each notebook prints the effective settings before starting work.
+
+| Setting | Full profile | Smoke profile | Control in `src/config.py` |
+|---|---|---|---|
+| Validation folds | 2018, 2019, 2020 | 2020 only | `validation_years` declares the fixed study design; smoke uses its 2020 fold |
+| Architecture seeds | 42, 123, 2026 | 42 | `seeds`; smoke uses `tuning_seed` |
+| Tuning seed | 42 | 42 | `tuning_seed` |
+| Dates per fold | All eligible dates | Last 25 training, 10 validation dates | Smoke only: `smoke_train_dates`, `smoke_valid_dates` |
+| Maximum epochs per fit | 30 | 2 | `NeuralNetworkConfig.max_epochs`; smoke overrides with `smoke_epochs` |
+| Tuning candidates | All 10 declared candidates | reference, smaller_network, lower_lr | `tuning_candidates()` |
+| Neural architectures | All 4 declared models | Same models | `models` |
+| HGB baseline | Enabled by default | Disabled | `include_hgb` in full mode |
+| Final refit and historical test | Available after selection | Disabled | Requires `profile="full"` |
+
+For a quick workflow check, change the same two fields to a fresh name and the smoke profile:
+
+```python
+run_name: str = "smoke_03"
+profile: str = "smoke"
+```
+
+Save `src/config.py`, restart every notebook kernel (or the Colab runtime), then run notebooks 01–05 from the top with the same unchanged configuration. Do this after every configuration change. Do not assign `config.EXPERIMENT` or reload individual modules inside a running notebook: imported paths, folds and data helpers can retain earlier values. A stale-configuration check stops execution if the file or configuration objects change after import. A new experiment needs a new, unused run name; existing result directories are not renamed or converted between profiles.
+
+Smoke runs check the workflow and do not provide evidence of model superiority. To run the full experiment, set a fresh run name and `profile="full"`, restart, and begin again at 01. With the current candidates, the full design contains 10 × 3 × 1 = **30 tuning fits** and 4 × 3 × 3 = **36 architecture-validation fits**, plus GMM and reference fits. Notebook 06 refits 4 × 3 = **12 final neural networks**, using the selected stopping budget. Available hardware affects runtime and memory. The HGB reference can be disabled before starting the full run with `include_hgb=False`. It retains the fixed Project 1 specification otherwise.
 
 Notebook 03 writes each successful trial atomically to `tuning_trials/`. If tuning is interrupted, rerun notebook 03 from its start using the same source and run name; completed neural fits are reused. Later notebooks do not resume individual interrupted fits: rerun the incomplete notebook. A completed stage stops rather than overwriting its outputs. A changed experiment requires a new run name.
 
@@ -121,7 +137,7 @@ Review and write the validation discussion in notebook 05. Then set `APPROVE_FIN
 
 ## 6. Why this tuning design?
 
-The reference MLP uses hidden widths (128, 64, 32), learning rate 0.001, dropout 0.2 and weight decay 0.0001. The seven alternatives change one factor at a time: smaller/larger widths, two lower learning rates, no/stronger dropout, and stronger weight decay. Batch size, ReLU, AdamW, early stopping and maximum epochs are held fixed. This is a targeted search, not an exhaustive experiment or an optimization guarantee. It cannot identify interactions that were not tested.
+The reference MLP uses hidden widths (128, 64, 32), learning rate 0.001, dropout 0.2 and weight decay 0.0001. The nine alternatives change one factor at a time: smaller/larger widths, two lower and one higher learning rate, no/stronger dropout, and no/stronger weight decay. Batch size, ReLU, AdamW, early stopping and maximum epochs are held fixed. This is a targeted search, not an exhaustive experiment or an optimization guarantee. It cannot identify interactions that were not tested.
 
 Select the candidate with the highest equal-fold mean daily IC after restoring that fold's minimum-MSE checkpoint. Exact ties use lower mean MSE, then candidate name. The single tuning seed limits compute but leaves optimization variability in tuning. The four architectures are then compared with three seeds and the same selected settings; they may still have different parameter counts and different early-stopping epochs.
 
