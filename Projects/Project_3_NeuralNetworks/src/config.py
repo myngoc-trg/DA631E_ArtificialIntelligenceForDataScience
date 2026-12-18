@@ -7,14 +7,14 @@ notebooks.
 
 Shared settings, including chronological splits, target purging,
 financial information lag and portfolio construction, are inherited
-from Project 1 through ProjectConfig imported in context.py.
+from Project 1 through ProjectConfig imported in shared.py.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, replace, fields, asdict
 from pathlib import Path
-import hashlib
 import math
+import re
 
 
 # EXPERIMENT CONFIGURATION
@@ -26,7 +26,7 @@ class ExperimentConfig:
     """
     # EDIT RUN SETTINGS HERE before starting notebook 01, then restart all kernels.
     # run_name selects results/<run_name>; it does not select the execution profile.
-    run_name: str = "full_02"
+    run_name: str = "full_00"
     
     # Execution profile:
     #   "smoke": reduced experiment for checking the complete workflow.
@@ -47,6 +47,14 @@ class ExperimentConfig:
     # Include HistGradientBoostingRegressor as the supervised baseline
     # from Project 1. The baseline is disabled in smoke 
     include_hgb: bool = True  
+
+    def __post_init__(self):
+        if self.profile not in ("smoke", "full") or not re.fullmatch(r"[A-Za-z0-9_-]+", self.run_name):
+            raise ValueError("Choose a valid profile and simple run name in src/config.py.")
+        if self.validation_years != (2018, 2019, 2020):
+            raise ValueError("This project uses the predeclared 2018–2020 validation years.")
+        if not self.seeds or len(set(self.seeds)) != len(self.seeds):
+            raise ValueError("Use distinct training seeds.")
 
 
 # NEURAL NETWORK CONFIGURATION
@@ -216,9 +224,6 @@ REFERENCE = NeuralNetworkConfig()
 GMM = GMMConfig()
 PATHS = ProjectPaths(root=Path(__file__).resolve().parents[1])
 
-# Detect edits on disk while a notebook still holds an imported configuration.
-CONFIG_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-
 def tuning_candidates(
     reference: NeuralNetworkConfig = REFERENCE
     ,*
@@ -260,3 +265,33 @@ def tuning_candidates(
         raise ValueError("Some candidates are identical.")
 
     return candidates
+
+
+# Effective workload and paths shared by the notebooks and data adapters.
+ROOT = PATHS.root
+P1, P2 = PATHS.project_1, PATHS.project_2
+FEATURE_PATH, AUDIT_PATH = PATHS.features, PATHS.feature_audit
+RUN = PATHS.results / EXPERIMENT.run_name
+SMOKE = EXPERIMENT.profile == "smoke"
+YEARS = (2020,) if SMOKE else EXPERIMENT.validation_years
+SEEDS = (EXPERIMENT.tuning_seed,) if SMOKE else EXPERIMENT.seeds
+HGB = not SMOKE and EXPERIMENT.include_hgb
+CANDIDATES = tuning_candidates(REFERENCE, smoke=SMOKE)
+
+
+def print_run_settings():
+    """Display the effective training settings, including profile reductions."""
+    print("Configuration file:", __file__)
+    print("Run name:", EXPERIMENT.run_name)
+    print("Profile:", EXPERIMENT.profile)
+    print("Results directory:", RUN)
+    print("Configured validation years:", EXPERIMENT.validation_years)
+    print("Effective validation years:", YEARS)
+    print("Architecture seeds:", SEEDS, "| Tuning seed:", EXPERIMENT.tuning_seed)
+    print("Training dates per fold:", EXPERIMENT.smoke_train_dates if SMOKE else "all eligible dates")
+    print("Validation dates per fold:", EXPERIMENT.smoke_valid_dates if SMOKE else "all eligible dates")
+    print("Tuning candidates:", len(CANDIDATES))
+    print("Epoch limit per candidate:", {name: cfg.max_epochs for name, cfg in CANDIDATES.items()})
+    print("Neural architectures:", EXPERIMENT.models)
+    print("HGB baseline:", "enabled" if HGB else "disabled")
+    print("Final refit and historical test:", "available after selection" if not SMOKE else "disabled")

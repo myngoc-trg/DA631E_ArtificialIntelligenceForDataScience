@@ -1,13 +1,25 @@
 """Project 3's small adapter: common eligibility, full calendar, labeled splits."""
 import numpy as np
 import pandas as pd
-from .context import CFG, FEATURE_PATH, p2_data, p1_modeling, RUN
-from .config import EXPERIMENT
+from .shared import CFG, p2_data, p1_modeling, io
+from .config import EXPERIMENT, FEATURE_PATH, AUDIT_PATH, RUN
 
 KEYS = list(p2_data.KEYS)
 CORE = list(p2_data.CORE)
 REQUIRED_HISTORY = ["LogReturn1Day","Momentum20Days","Volatility20Days","Volatility60Days"]
 META = KEYS + ["Target","Close","Volume","FinancialAvailableDate"]
+
+
+def load_audit():
+    """Read the feature contract used by all seven notebooks."""
+    if not FEATURE_PATH.is_file() or not AUDIT_PATH.is_file():
+        raise FileNotFoundError(f"Check the feature/audit pair in src/config.py: {FEATURE_PATH}, {AUDIT_PATH}")
+    audit = io.read_json(AUDIT_PATH)
+    if (audit.get("price_features_revision") != "2026-11-06" or
+            audit.get("price_adjustment_timing") != "previous_observation_factor_within_stock"):
+        raise ValueError("The audit does not identify the corrected Project 1 feature revision.")
+    return audit
+
 
 def feature_lists(audit):
     n, c = audit["numeric_features"], audit["categorical_features"]
@@ -26,10 +38,6 @@ def load_eligible(audit, end, *, final=False):
     end = pd.Timestamp(end)
     if end >= pd.Timestamp(CFG.test_start) and not final:
         raise ValueError("2021 must be opened only by notebook 07.")
-    if final:
-        # The final model refit must already be locked, even in a fresh kernel.
-        from .context import verify
-        verify("06")
     n, c = feature_lists(audit)
     d = pd.read_parquet(FEATURE_PATH, columns=list(dict.fromkeys(META+n+c)),
                         filters=[("Date","<=",end)], engine="pyarrow")

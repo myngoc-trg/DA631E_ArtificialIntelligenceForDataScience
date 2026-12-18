@@ -31,7 +31,7 @@ This archive is a complete replacement for the **first delivered Project 3 code 
 |---|---|
 | `settings.py` | Remove. Replaced by `src/config.py`, containing immutable dataclass configurations. |
 | `src/config.py` | New. Experiment, neural network, GMM and path configurations; tuning candidates. |
-| `src/context.py` | Replace. Resolve shared modules, record configuration and hashes, check the 7-stage protocol. |
+| `src/shared.py` | Import reusable Project 1 and 2 modules and the Project 1 configuration. |
 | `src/data.py` | Replace. Same eligibility and walk-forward adapter; updated configuration access and final-test guard. |
 | `src/gmm.py` | Replace. Same Project 2 fit functions; read the dataclass options. |
 | `src/neural.py` | Replace. The layer widths, learning rate, batch size, dropout, weight decay, patience and epoch budget now follow the selected configuration rather than constants. |
@@ -55,7 +55,7 @@ No edits to either earlier project's source files or data are required for this 
 └── Project_3_NeuralNetworks/
     ├── src/
     │   ├── config.py
-    │   ├── context.py
+    │   ├── shared.py
     │   ├── data.py
     │   ├── gmm.py
     │   ├── neural.py
@@ -95,14 +95,14 @@ Select **Python (JPX NN)** in VS Code. If your existing environment cannot insta
 | 06 Final refit | Can the training procedure be refitted using all development rows without consulting test outcomes? | final GMM, preprocessor, neural and supervised reference checkpoints |
 | 07 Historical test | How does the frozen comparison perform in 2021? Is an apparent IC difference large relative to temporal variation? | metrics, daily series, rank example and HAC sensitivity results |
 
-`03` needs only the `01` outputs because the conventional MLP does not use cluster membership. `04` requires all three preceding stages. The code verifies completion markers and hashes. The 2021 loader requires a completed final refit; this is a safeguard against accidental access, not an access-control mechanism.
+`03` needs only the `01` outputs because the conventional MLP does not use cluster membership. `04` requires all three preceding stages. Run the notebooks in order: each reads the actual files saved by earlier notebooks. Notebook 07 uses the final models saved by notebook 06.
 
 ## 5. Control the experiment
 
 All seven notebooks read `src/config.py`. Edit the fields in `ExperimentConfig` there before starting notebook 01. The current settings are:
 
 ```python
-run_name: str = "full_02"
+run_name: str = "full_00"
 profile: str = "full"
 ```
 
@@ -127,11 +127,11 @@ run_name: str = "smoke_03"
 profile: str = "smoke"
 ```
 
-Save `src/config.py`, restart every notebook kernel (or the Colab runtime), then run notebooks 01–05 from the top with the same unchanged configuration. Do this after every configuration change. Do not assign `config.EXPERIMENT` or reload individual modules inside a running notebook: imported paths, folds and data helpers can retain earlier values. A stale-configuration check stops execution if the file or configuration objects change after import. A new experiment needs a new, unused run name; existing result directories are not renamed or converted between profiles.
+Save `src/config.py`, restart every notebook kernel (or the Colab runtime), then run notebooks 01–05 from the top with the same configuration. Do this after every configuration change so imported paths, folds and data helpers use the saved settings. Use a separate run name for each experiment to keep its results together.
 
 Smoke runs check the workflow and do not provide evidence of model superiority. To run the full experiment, set a fresh run name and `profile="full"`, restart, and begin again at 01. With the current candidates, the full design contains 10 × 3 × 1 = **30 tuning fits** and 4 × 3 × 3 = **36 architecture-validation fits**, plus GMM and reference fits. Notebook 06 refits 4 × 3 = **12 final neural networks**, using the selected stopping budget. Available hardware affects runtime and memory. The HGB reference can be disabled before starting the full run with `include_hgb=False`. It retains the fixed Project 1 specification otherwise.
 
-Notebook 03 writes each successful trial atomically to `tuning_trials/`. If tuning is interrupted, rerun notebook 03 from its start using the same source and run name; completed neural fits are reused. Later notebooks do not resume individual interrupted fits: rerun the incomplete notebook. A completed stage stops rather than overwriting its outputs. A changed experiment requires a new run name.
+Notebook 03 writes each successful trial atomically to `tuning_trials/`. If tuning is interrupted, rerun notebook 03 from its start using the same source and run name; completed neural fits are reused. Later notebooks do not resume individual interrupted fits: rerun the incomplete notebook. Rerunning a notebook overwrites its output files. Use a new run name when changing the experiment, including its inputs or training code, to avoid mixing saved results and cached trials.
 
 Review and write the validation discussion in notebook 05. Then set `APPROVE_FINAL_REFIT=True` in notebook 06 and run it. The final historical evaluation is notebook 07. The smoke profile cannot run 06 or 07.
 
@@ -152,8 +152,8 @@ New code adapts the eligible supervised population, uses exact market-calendar b
 
 ## 8. Reproducibility and verified checks
 
-Save edited notebooks before starting a run. The manifest records configuration, package versions, prior-module hashes, the feature table and audit digests, and saved notebook code cells (excluding outputs, prose and the explicit refit-approval switch). A source change after the start requires a new run. The checks detect accidental changes; they are not access controls. Reading a file's bytes to calculate a digest does not decode its test targets.
+Save edited notebooks and the configuration used for each experiment. The notebooks print the effective settings and save their data, model checkpoints, tuning decisions and selection plan in `results/<run_name>`.
 
-Keep data and model checkpoints outside Git. Commit `src/`, notebook source, requirements, tests and selected small report outputs if desired. The run manifest records exact source/data fingerprints rather than invented commit IDs. Keep the manifest with the final experiment outputs.
+Keep data and model checkpoints outside Git. Commit `src/`, notebook source, requirements, tests and selected small report outputs if desired.
 
 The notebooks contain no invented empirical results. The actual feature parquet and PyTorch were unavailable during preparation of this archive. The syntax checks and CPU synthetic configuration/split/GMM/evaluation tests are described in the supplied test notes. Run the tests and smoke profile in the intended environment before the full experiment.

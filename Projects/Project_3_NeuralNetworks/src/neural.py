@@ -5,7 +5,7 @@ import pandas as pd
 import torch
 from torch import nn
 from torch.utils.data import DataLoader,TensorDataset
-from .context import p1_modeling
+from .shared import p1_modeling
 from .config import NeuralNetworkConfig
 
 def get_device():

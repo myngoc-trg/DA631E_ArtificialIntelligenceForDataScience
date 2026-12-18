@@ -7,7 +7,6 @@ The archive was prepared without the real JPX Parquet dataset. PyTorch, PyArrow 
 - All seven notebooks were parsed as notebook JSON; all Python code cells and modules passed Python syntax parsing. Cell IDs are unique within each notebook.
 - Five tests in `tests/test_selection.py` passed: immutable configuration and JSON roundtrip, one-factor tuning candidates, equal-year aggregation and selected configuration reconstruction, rejection of missing/duplicate runs and incomplete IC coverage, deterministic tie-breaking.
 - Four synthetic tests using the supplied Project 1 and 2 source modules passed: exact market-calendar purge, target exclusion, perfect prediction and spread behavior, GMM probabilities for unseen validation rows. PyArrow was stubbed only during the unused import in Project 2, then removed before numerical computations. There was no Parquet read.
-- The new artifact protocol was checked using dummy input bytes in a temporary copy. Approval and Markdown edits did not change saved code fingerprints; a code edit changed the fingerprint. Manifest canonicalization, completed-stage protection and altered-artifact detection passed. Missing package versions were substituted only for this metadata test.
 - The ZIP archive was opened and its member CRCs checked.
 
 ## Checks to run locally

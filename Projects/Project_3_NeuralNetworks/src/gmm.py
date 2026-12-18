@@ -1,7 +1,7 @@
 """Only the integration code is new; preprocessing/EM come from Project 2."""
 import numpy as np
 import pandas as pd
-from .context import p2_data,p2_modeling
+from .shared import p2_data,p2_modeling
 from .data import CORE
 from .config import GMM
 

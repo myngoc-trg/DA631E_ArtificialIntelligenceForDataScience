@@ -1,7 +1,8 @@
 """Small adapter around P1 evaluation; keeps original spread scaling explicit."""
 import numpy as np
 import pandas as pd
-from .context import CFG,p1_modeling,HGB
+from .shared import CFG, p1_modeling
+from .config import HGB
 
 def score(d,pred):
     pred=np.asarray(pred,dtype=float).reshape(-1)

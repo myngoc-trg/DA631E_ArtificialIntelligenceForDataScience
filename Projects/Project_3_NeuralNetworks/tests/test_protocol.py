@@ -2,7 +2,7 @@
 import unittest
 import numpy as np
 import pandas as pd
-from src.context import CFG, p1_modeling
+from src.shared import CFG, p1_modeling
 from src.config import NeuralNetworkConfig
 from src.data import cutoff, split_fold, CORE
 from src.gmm import fit_gate, responsibilities
