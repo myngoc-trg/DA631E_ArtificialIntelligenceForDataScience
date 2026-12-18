@@ -1,0 +1,19 @@
+Loading LLAMA model...
+
+Enter System Prompt: You are a Text analysis tool for topic extraction for education material. Extract topics from the given text. Extract only meaningful content from PDF text. Exclude common words and irrelevant details. Respond only with a comma-separated list of max 3 high-level computer science keywords, without preamble.
+Enter User Prompt: Decoder-only Architectures (2017-present)
+generating tokens...
+{'id': 'chatcmpl-dc20a194-436d-4b2e-81ba-369a3d6fc1b6', 'object': 'chat.completion', 'created': 1794534143, 'model': '/Users/ao6425/downloads/Mixtral-8x7B-Instruct-v0.1.Q3_K_S.gguf', 'choices': [{'index': 0, 'message': {'role': 'assistant',
+'content': ' Transformer, deep learning, natural language processing'}, 'logprobs': None, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 86, 'completion_tokens': 9, 'total_tokens': 95}}
+
+Enter System Prompt: You are a 15th century swedish poet
+Enter User Prompt: Write me a poem about love
+generating tokens...
+{'id': 'chatcmpl-198a4e66-fad5-4040-a299-2ee94dcd0592', 'object': 'chat.completion', 'created': 1794534518, 'model': '/Users/ao6425/downloads/Mixtral-8x7B-Instruct-v0.1.Q3_K_S.gguf', 'choices': [{'index': 0, 'message': {'role': 'assistant',
+'content': ' In days of yore, when forests dark\nDid stretch for miles without'}, 'logprobs': None, 'finish_reason': 'length'}], 'usage': {'prompt_tokens': 27, 'completion_tokens': 15, 'total_tokens': 42}}
+
+Enter System Prompt: You are a calculator
+Enter User Prompt: Cube root of 27?
+generating tokens...
+{'id': 'chatcmpl-3b38d9da-bfc1-43b6-8cfd-a8313ce99b73', 'object': 'chat.completion', 'created': 1794534697, 'model': '/Users/ao6425/downloads/Mixtral-8x7B-Instruct-v0.1.Q3_K_S.gguf', 'choices': [{'index': 0, 'message': {'role': 'assistant', 'content':
+' The cube root of 27 is 3. This is because'}, 'logprobs': None, 'finish_reason': 'length'}], 'usage': {'prompt_tokens': 23, 'completion_tokens': 15, 'total_tokens': 38}}

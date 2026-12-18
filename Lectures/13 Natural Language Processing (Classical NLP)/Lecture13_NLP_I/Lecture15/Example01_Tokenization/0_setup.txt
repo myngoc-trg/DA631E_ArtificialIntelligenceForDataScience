@@ -1,0 +1,5 @@
+Free, Open-Source library for NLP in Python.
+https://www.nltk.org/
+
+To install NLTK:
+pip install nltk

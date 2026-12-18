@@ -1,0 +1,598 @@
+
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1">
+
+        <title>POS Tagging Example</title>
+
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background: #F8FAFC;
+                color: #1E293B;
+                padding: 30px;
+                line-height: 1.5;
+            }
+
+            h1 {
+                margin-bottom: 25px;
+            }
+
+            .sentence {
+                background: white;
+                border: 1px solid #E2E8F0;
+                border-radius: 12px;
+                padding: 18px;
+                margin-bottom: 20px;
+            }
+
+            .sentence-label {
+                font-size: 13px;
+                color: #64748B;
+                margin-bottom: 14px;
+                font-weight: bold;
+            }
+
+            .tokens {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 9px;
+                align-items: center;
+            }
+
+            .token {
+                display: inline-flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 8px 13px;
+                border-radius: 9px;
+                min-width: 48px;
+                box-sizing: border-box;
+                border: 1px solid rgba(0,0,0,0.06);
+            }
+
+            .word {
+                font-size: 16px;
+                font-weight: 600;
+            }
+
+            .tag {
+                font-size: 11px;
+                font-weight: bold;
+                opacity: 0.8;
+                margin-top: 3px;
+            }
+
+            @media (max-width: 600px) {
+                body {
+                    padding: 12px;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <h1>POS Tagging Example</h1>
+
+        
+            <section class="sentence">
+                <div class="sentence-label">
+                    Sentence 1
+                </div>
+                <div class="tokens">
+                    
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Malmö</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">is</span>
+                    <span class="tag">VBZ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">third-largest</span>
+                    <span class="tag">JJ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">city</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">in</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Sweden</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">,</span>
+                    <span class="tag">,</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">after</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Stockholm</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3E8FF; color:#6B21A8;">
+                    <span class="word">and</span>
+                    <span class="tag">CC</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Gothenburg</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">,</span>
+                    <span class="tag">,</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3E8FF; color:#6B21A8;">
+                    <span class="word">and</span>
+                    <span class="tag">CC</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">seventh-largest</span>
+                    <span class="tag">JJ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">city</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">in</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Nordic</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">region</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">.</span>
+                    <span class="tag">.</span>
+                </span>
+            
+                </div>
+            </section>
+        
+            <section class="sentence">
+                <div class="sentence-label">
+                    Sentence 2
+                </div>
+                <div class="tokens">
+                    
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">Located</span>
+                    <span class="tag">VBN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">on</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Öresund</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">strait</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">on</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">southwestern</span>
+                    <span class="tag">JJ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">coast</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">of</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Sweden</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">,</span>
+                    <span class="tag">,</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#CFFAFE; color:#155E75;">
+                    <span class="word">it</span>
+                    <span class="tag">PRP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">is</span>
+                    <span class="tag">VBZ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">largest</span>
+                    <span class="tag">JJS</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">city</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">in</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Scania</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">,</span>
+                    <span class="tag">,</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">with</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">a</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">municipal</span>
+                    <span class="tag">JJ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">population</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">of</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">365,644</span>
+                    <span class="tag">CD</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">in</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">2024</span>
+                    <span class="tag">CD</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">,</span>
+                    <span class="tag">,</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3E8FF; color:#6B21A8;">
+                    <span class="word">and</span>
+                    <span class="tag">CC</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">is</span>
+                    <span class="tag">VBZ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DBEAFE; color:#1E40AF;">
+                    <span class="word">the</span>
+                    <span class="tag">DT</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">gubernatorial</span>
+                    <span class="tag">JJ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">seat</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">of</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Skåne</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">County</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">.</span>
+                    <span class="tag">.</span>
+                </span>
+            
+                </div>
+            </section>
+        
+            <section class="sentence">
+                <div class="sentence-label">
+                    Sentence 3
+                </div>
+                <div class="tokens">
+                    
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Malmö</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">received</span>
+                    <span class="tag">VBD</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#CFFAFE; color:#155E75;">
+                    <span class="word">its</span>
+                    <span class="tag">PRP$</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">city</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">privileges</span>
+                    <span class="tag">NNS</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">in</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">1353</span>
+                    <span class="tag">CD</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">,</span>
+                    <span class="tag">,</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3E8FF; color:#6B21A8;">
+                    <span class="word">and</span>
+                    <span class="tag">CC</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">today</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">Malmö</span>
+                    <span class="tag">NNP</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">&#x27;s</span>
+                    <span class="tag">POS</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FEF3C7; color:#92400E;">
+                    <span class="word">metropolitan</span>
+                    <span class="tag">JJ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">region</span>
+                    <span class="tag">NN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">is</span>
+                    <span class="tag">VBZ</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FCE7F3; color:#9D174D;">
+                    <span class="word">home</span>
+                    <span class="tag">VBN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">to</span>
+                    <span class="tag">TO</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#FFEDD5; color:#9A3412;">
+                    <span class="word">over</span>
+                    <span class="tag">IN</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">700,000</span>
+                    <span class="tag">CD</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#DCFCE7; color:#166534;">
+                    <span class="word">people</span>
+                    <span class="tag">NNS</span>
+                </span>
+            
+                <span class="token"
+                      style="background:#F3F4F6; color:#000000;">
+                    <span class="word">.</span>
+                    <span class="tag">.</span>
+                </span>
+            
+                </div>
+            </section>
+        
+
+    </body>
+    </html>
+    
