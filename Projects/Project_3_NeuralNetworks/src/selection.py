@@ -10,7 +10,7 @@ from .config import NeuralNetworkConfig
 
 
 def summarize_tuning(metrics, candidates, years, seed):
-    """Equal year weights, one common seed; fail on missing/duplicate runs."""
+    
     expected={(c,y,seed) for c in candidates for y in years}
     actual=set(metrics[["candidate","fold","seed"]].itertuples(index=False,name=None))
     if actual != expected or len(metrics) != len(expected):
@@ -30,7 +30,7 @@ def summarize_tuning(metrics, candidates, years, seed):
 
 
 def tuning_plan(summary, candidates, *, profile, years, seed):
-    """Record settings (not only the name) to construct subsequent networks."""
+   
     winner=str(summary.iloc[0].candidate)
     return {"profile":profile,"selected_candidate":winner,
             "neural_config":asdict(candidates[winner]),"tuning_seed":seed,
@@ -40,7 +40,7 @@ def tuning_plan(summary, candidates, *, profile, years, seed):
 
 
 def selected_config(plan, candidates, profile):
-    """Do not silently substitute reference settings for the tuned winner."""
+  
     if plan["profile"]!=profile or plan["selected_candidate"] not in candidates:
         raise ValueError("Tuning plan is inconsistent with this run.")
     result=NeuralNetworkConfig.from_record(plan["neural_config"])

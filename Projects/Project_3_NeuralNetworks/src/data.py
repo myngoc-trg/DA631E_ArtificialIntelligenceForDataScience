@@ -11,7 +11,7 @@ META = KEYS + ["Target","Close","Volume","FinancialAvailableDate"]
 
 
 def load_audit():
-    """Read the feature contract used by all seven notebooks."""
+   
     if not FEATURE_PATH.is_file() or not AUDIT_PATH.is_file():
         raise FileNotFoundError(f"Check the feature/audit pair in src/config.py: {FEATURE_PATH}, {AUDIT_PATH}")
     audit = io.read_json(AUDIT_PATH)
@@ -30,11 +30,7 @@ def feature_lists(audit):
     return n, c
 
 def load_eligible(audit, end, *, final=False):
-    """Reuse the Project 2 population rule, retaining the target and calendar features.
 
-    A fresh full history is required even for 2021 because HistoryCount
-    counts earlier stock records. Read only the permitted dates and columns.
-    """
     end = pd.Timestamp(end)
     if end >= pd.Timestamp(CFG.test_start) and not final:
         raise ValueError("2021 must be opened only by notebook 07.")

@@ -188,7 +188,7 @@ class ProjectPaths:
     """
     
     root: Path# Root directory of Project 3
-    #Paths relative to the Project 1 directory.
+    # Paths relative to the directory containing both inputs.
     # The feature table and audit file must correspond to the same
     # feature engineering revision
     feature_file: str = "data/processed/features_table.parquet"
@@ -203,14 +203,22 @@ class ProjectPaths:
         return self.root.parent / "Project_2_UnsupervisedLearning"
 
     @property
+    def feature_root(self) -> Path:
+        """Prefer Project 1 and keep transferred inputs together."""
+        for base in (self.project_1, self.root):
+            if (base / self.feature_file).is_file() and (base / self.audit_file).is_file():
+                return base
+        return self.project_1
+
+    @property
     def features(self) -> Path:
         """Path to the processed feature table generated in Project 1."""
-        return self.project_1 / self.feature_file
+        return self.feature_root / self.feature_file
 
     @property
     def feature_audit(self) -> Path:
         """Path to the feature audit file generated in Project 1."""
-        return self.project_1 / self.audit_file
+        return self.feature_root / self.audit_file
 
     @property
     def results(self) -> Path:
