@@ -220,3 +220,6 @@ __marimo__/
 stock_prices.csv
 
 data/
+
+# Temporary archives for transferring experiments to Colab.
+Projects/Project_3_NeuralNetworks/transfers/
